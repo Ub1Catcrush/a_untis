@@ -1,6 +1,6 @@
 name: Build, Sign and Release
 on:
-#  push:
+# push:
 #    paths:
 #      - 'dependencies.gradle' # Triggert den Workflow nur, wenn diese Datei geändert wird
   workflow_dispatch: # Ermöglicht weiterhin den manuellen Start im Notfall
@@ -21,6 +21,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # Holt die gesamte Git-Historie, um Tags zuverlässig zu prüfen
+
+      # Gate: stop BEFORE building when version numbers disagree (dependencies.gradle, the literals F-Droid
+      # reads in app/build.gradle.kts, the F-Droid recipe, the changelog) - see .github/scripts/release_tool.py
+      - name: Pre-release check
+        run: python3 .github/scripts/release_tool.py check
 
       - name: Set up JDK
         uses: actions/setup-java@v5

@@ -3,7 +3,7 @@
 ## Quick path: `fdroid/setup-fdroid.bat`
 
 One script does every automatable step for the **current version** (read from
-`dependencies.gradle`, now 0.7.9 / versionCode 70009) and is safe to re-run after every release.
+`dependencies.gradle`, now 0.8.0 / versionCode 80000) and is safe to re-run after every release.
 Double-click `fdroid\setup-fdroid.bat` or run it from a terminal:
 
 ```bat
@@ -82,7 +82,7 @@ index with `fdroidserver`, signs the index and publishes it to GitHub Pages:
    | `FDROID_KEY_ALIAS` | `fdroid-repo` |
 
 3. **Run the release workflow once** (or *Actions → Publish F-Droid repository → Run workflow*
-   with a tag such as `v0.7.9`). This creates the `gh-pages` branch.
+   with a tag such as `v0.8.0`). This creates the `gh-pages` branch.
 4. **Enable GitHub Pages**: Settings → Pages → Source: *Deploy from a branch* → `gh-pages` / `/ (root)`.
 5. **Add the repo in the F-Droid app**: Settings → Repositories → **+**, enter
    `https://<owner>.github.io/<repo>/fdroid/repo`. Or open the same URL on the phone and tap
@@ -101,7 +101,7 @@ index with `fdroidserver`, signs the index and publishes it to GitHub Pages:
   "What's Changed" text from `generate_release_notes`), converted to plain text and cut to 500 bytes.
 - Only releases tagged `vX.Y.Z` (not drafts/pre-releases) are included. The APK file name is
   `com.webuntis.dashboard_<versionCode>.apk` where
-  `versionCode = major*1000000 + minor*10000 + patch` (0.7.9 → 70009).
+  `versionCode = major*1000000 + minor*10000 + patch` (0.8.0 → 80000).
 - To publish a specific tag manually: *Actions → Publish F-Droid repository → Run workflow*.
 
 ---
@@ -117,7 +117,7 @@ What is already prepared in this repository:
   F-Droid picks these up automatically. There are no per-version changelog files: the recipe's
   `Changelog:` field links to the GitHub releases page instead.
 - `fdroid/metadata/com.webuntis.dashboard.yml` – the build recipe (license, categories,
-  anti-feature `NonFreeNet`, build at tag `v0.7.9`).
+  anti-feature `NonFreeNet`, build at tag `v0.8.0`).
 - `app/build.gradle.kts` – with `fdroid=true`: the in-app GitHub updater is disabled
   (`BuildConfig.SELF_UPDATE = false`, F-Droid delivers updates), ABI splits are off and the
   dependency-info blob is removed. The recipe also strips `REQUEST_INSTALL_PACKAGES`.
@@ -157,3 +157,26 @@ Steps:
   (`Binaries:` + `AllowedAPKSigningKeys:`) are possible but need a deterministic build; not set up.
 - `app/src/main/assets/adi-registration.properties` is a Google developer-verification token; it
   is harmless but reviewers may ask about it.
+
+## Release automation (GitHub)
+
+Once the app is in the official F-Droid store, F-Droid picks up every new `v*` tag by itself
+(`UpdateCheckMode: Tags`, `AutoUpdateMode: Version`) and verifies its build against
+`a_untis_fdroid.apk` from the GitHub release. These workflows take care of the GitHub side:
+
+- **Release** (`.github/workflows/release.yml`): Actions -> Release -> Run workflow. Enter the new
+  version (`X.Y.Z`) and a short changelog. It updates `dependencies.gradle`, the literals in
+  `app/build.gradle.kts`, the recipe and the fastlane changelogs, runs the pre-release check, pushes,
+  and starts "Build, Sign and Release" (which tags `vX.Y.Z` and publishes the release). "Dry run" only
+  bumps and checks inside the runner. The default branch must accept pushes from `github-actions[bot]`
+  (no branch protection that blocks it).
+- **Pre-release check** (`.github/scripts/release_tool.py check`): runs on pull requests, in the Release
+  workflow and as the first step of "Build, Sign and Release". It fails when the versions of
+  `dependencies.gradle`, `app/build.gradle.kts`, the recipe and the changelog disagree, when the
+  changelog is missing or longer than 500 bytes, or when `settings.gradle.kts` contains the foojay plugin.
+- **F-Droid publish watch** (`.github/workflows/fdroid-watch.yml`): daily check whether the latest release
+  has reached f-droid.org. After 7 days without it, one issue (label `fdroid-watch`) is opened and GitHub
+  e-mails you; it is closed automatically when the version appears. Before the app is in F-Droid it does
+  nothing.
+
+Run `python3 .github/scripts/release_tool.py check` locally before pushing a manual version bump.

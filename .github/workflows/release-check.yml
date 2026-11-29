@@ -1,0 +1,29 @@
+name: Pre-release check
+
+# Fails when the version numbers (dependencies.gradle, the literals in app/build.gradle.kts, the F-Droid
+# recipe, the fastlane changelog) disagree, or when something F-Droid's scanner rejects is present.
+# The same check also runs as the first step of "Build, Sign and Release" and in the "Release" workflow.
+
+on:
+  pull_request:
+    paths:
+      - 'dependencies.gradle'
+      - 'app/build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'fdroid/**'
+      - 'fastlane/**'
+      - '.github/scripts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Check version consistency and F-Droid requirements
+        run: python3 .github/scripts/release_tool.py check

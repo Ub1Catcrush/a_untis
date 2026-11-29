@@ -1,0 +1,83 @@
+name: F-Droid publish watch
+
+# Once the app is in the official F-Droid store, F-Droid picks up every new release tag by itself.
+# This workflow checks daily whether the latest GitHub release has reached f-droid.org. If it is still
+# missing after GRACE_DAYS, it opens ONE GitHub issue (GitHub e-mails you about it); when the version
+# shows up, the issue is closed again. Before the app is merged into F-Droid it does nothing.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  APP_ID: com.webuntis.dashboard
+  GRACE_DAYS: "7"
+  LABEL: fdroid-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare the latest release with F-Droid
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          rel=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")
+          tag=$(jq -r .tag_name <<<"$rel")
+          published=$(jq -r .published_at <<<"$rel")
+          ver=${tag#v}
+          IFS=. read -r major minor patch <<<"$ver"
+          code=$(( major * 1000000 + minor * 10000 + patch ))
+          age_days=$(( ( $(date +%s) - $(date -d "$published" +%s) ) / 86400 ))
+          echo "Latest GitHub release: $tag (versionCode $code), published $age_days day(s) ago"
+
+          status=$(curl -sS -o fdroid.json -w '%{http_code}' "https://f-droid.org/api/v1/packages/$APP_ID" || echo 000)
+          if [ "$status" = "404" ]; then
+            echo "::notice::$APP_ID is not in the F-Droid store (yet) - nothing to watch."
+            exit 0
+          fi
+          if [ "$status" != "200" ]; then
+            echo "::warning::F-Droid API answered HTTP $status - will try again tomorrow."
+            exit 0
+          fi
+
+          if jq -e --argjson c "$code" '[.packages[]?.versionCode] | index($c)' fdroid.json >/dev/null; then
+            echo "Version $ver is available on F-Droid."
+            gh label create "$LABEL" --color FBCA04 --description "F-Droid publishing status" --force >/dev/null 2>&1 || true
+            for n in $(gh issue list --label "$LABEL" --state open --json number --jq '.[].number'); do
+              gh issue comment "$n" --body "Version $ver is now available on F-Droid. Closing."
+              gh issue close "$n"
+            done
+            exit 0
+          fi
+
+          if [ "$age_days" -lt "$GRACE_DAYS" ]; then
+            echo "Not on F-Droid yet, but the release is only $age_days day(s) old (grace period $GRACE_DAYS)."
+            exit 0
+          fi
+
+          fd_latest=$(jq -r '[.packages[]?.versionName] | first // "unknown"' fdroid.json)
+          echo "::warning::$tag is not on F-Droid after $age_days days (F-Droid has $fd_latest)."
+          gh label create "$LABEL" --color FBCA04 --description "F-Droid publishing status" --force >/dev/null 2>&1 || true
+          if [ -z "$(gh issue list --label "$LABEL" --state open --json number --jq '.[].number')" ]; then
+            gh issue create --label "$LABEL" \
+              --title "F-Droid has not published $tag yet" \
+              --body "The GitHub release **$tag** (versionCode $code) was published $age_days days ago, but f-droid.org still lists **$fd_latest**.
+
+          Things to check:
+          - Build status of recent versions: https://monitor.f-droid.org/builds
+          - Recipe history and pipelines: https://gitlab.com/fdroid/fdroiddata/-/commits/master/metadata/$APP_ID.yml
+          - The release must contain \`a_untis_fdroid.apk\`, and the tag must have matching versionCode/versionName literals in app/build.gradle.kts.
+          - If the F-Droid build failed, publish a fixed new version with the Release workflow (never replace assets of an existing tag).
+
+          This issue is closed automatically when the version appears on F-Droid."
+          else
+            echo "An open $LABEL issue already exists - not creating another."
+          fi

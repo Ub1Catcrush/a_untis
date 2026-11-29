@@ -17,6 +17,11 @@ plugins {
 // True when built by F-Droid (or locally with -Pfdroid=true).
 val isFdroidBuild = project.hasProperty("fdroid")
 
+// True when an Android App Bundle is being built (ABI splits must be off then, see splits {} below).
+// Declared here at script level on purpose: inside android {} the receiver is ApplicationExtension and
+// Gradle warns "Suspicious receiver type" about the lambda.
+val isBundleBuild = project.gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+
 android {
     namespace = "com.webuntis.dashboard"
     compileSdk = 37
@@ -34,8 +39,8 @@ android {
         // (UpdateCheckMode: Tags, AutoUpdateMode: Version) reads exactly these two lines from this file
         // at every release tag, and it cannot evaluate calculations. They must match dependencies.gradle
         // (versionCode = major*1000000 + minor*10000 + patch); the check below fails the build if they drift.
-        versionCode = 70009
-        versionName = "0.7.9"
+        versionCode = 80000
+        versionName = "0.8.0"
         val expectedCode = major * 1000000 + minor * 10000 + patch
         val expectedName = "$major.$minor.$patch"
         check(versionCode == expectedCode && versionName == expectedName) {
@@ -55,7 +60,6 @@ android {
     // "Sequence contains more than one matching element". AABs always contain every ABI anyway
     // (Play splits them on delivery), so splits are only enabled for non-bundle builds.
     // F-Droid gets a single universal APK (one versionCode), so splits are off there too.
-    val isBundleBuild = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
     splits {
         abi {
             isEnable = !isBundleBuild && !isFdroidBuild

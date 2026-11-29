@@ -1,0 +1,108 @@
+name: Release
+
+# The "Release" button: Actions -> Release -> Run workflow.
+# Enter the new version (X.Y.Z) and a short changelog. The workflow
+#   1. writes the version into dependencies.gradle, app/build.gradle.kts (the literals F-Droid reads),
+#      the F-Droid recipe and creates the fastlane changelog files,
+#   2. runs the pre-release check,
+#   3. commits and pushes to the default branch,
+#   4. starts "Build, Sign and Release", which builds, signs, tags vX.Y.Z and publishes the release
+#      (including a_untis_fdroid.apk for F-Droid's reproducible build).
+# F-Droid then picks the new tag up by itself (auto-update). Tick "dry run" to only test steps 1-2.
+#
+# Note: pushes made with the built-in GITHUB_TOKEN do not start other workflows, so step 4 starts the
+# build explicitly (workflow_dispatch is the one trigger that is allowed).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New version, e.g. 0.8.1 (must be higher than the latest tag)"
+        required: true
+        type: string
+      changelog_en:
+        description: "Changelog (English, max 500 bytes)"
+        required: true
+        type: string
+      changelog_de:
+        description: "Changelog (German, optional - the English text is used when empty)"
+        required: false
+        type: string
+      dry_run:
+        description: "Dry run: only bump and check, do not push or release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # push the version commit
+  actions: write    # start the release build
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Bump, check, push, build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only run on the default branch
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::Run this workflow on the default branch ($DEFAULT_BRANCH), not on $REF_NAME"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # all tags are needed for the version check
+
+      - name: Bump version and write changelogs
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_EN: ${{ inputs.changelog_en }}
+          INPUT_DE: ${{ inputs.changelog_de }}
+        run: |
+          python3 .github/scripts/release_tool.py bump \
+            --version "$INPUT_VERSION" \
+            --changelog-en "$INPUT_EN" \
+            --changelog-de "$INPUT_DE"
+
+      - name: Pre-release check
+        run: python3 .github/scripts/release_tool.py check --require-new-tag
+
+      - name: Show the change
+        run: git status --short && git --no-pager diff --stat
+
+      - name: Commit and push
+        if: ${{ !inputs.dry_run }}
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Release $INPUT_VERSION"
+          git push
+
+      - name: Start build, signing and release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run upload_apk_in_releases.yml --ref "$DEFAULT_BRANCH"
+
+      - name: Summary
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY" = "true" ]; then
+            echo "Dry run for $INPUT_VERSION finished: files were bumped and checked in this runner only; nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Version $INPUT_VERSION pushed. Build and release: Actions -> 'Build, Sign and Release'. F-Droid picks up tag v$INPUT_VERSION on its own." >> "$GITHUB_STEP_SUMMARY"
+          fi
