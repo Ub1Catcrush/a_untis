@@ -31,11 +31,13 @@ AutoName: A*Untis
 
 RepoType: git
 Repo: https://github.com/Ub1Catcrush/a_untis.git
+Binaries: https://github.com/Ub1Catcrush/a_untis/releases/download/v%v/a_untis_fdroid.apk
+AllowedAPKSigningKeys: 75c6d7b50fbe16afc20cd0a91949425a9c14d0f7dc4562b2c03826bf257ee508
 
 Builds:
   - versionName: 0.7.9
     versionCode: 70009
-    commit: v0.7.9
+    commit: f568b8bb9c23497470b03b53a7035d205532c5d8
     subdir: app
     gradle:
       - yes
