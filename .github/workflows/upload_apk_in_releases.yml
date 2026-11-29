@@ -1,8 +1,8 @@
 name: Build, Sign and Release
 on:
-  push:
-    paths:
-      - 'dependencies.gradle' # Triggert den Workflow nur, wenn diese Datei geändert wird
+#  push:
+#    paths:
+#      - 'dependencies.gradle' # Triggert den Workflow nur, wenn diese Datei geändert wird
   workflow_dispatch: # Ermöglicht weiterhin den manuellen Start im Notfall
 
 permissions:
