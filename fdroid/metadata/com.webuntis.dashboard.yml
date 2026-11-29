@@ -31,13 +31,11 @@ AutoName: A*Untis
 
 RepoType: git
 Repo: https://github.com/Ub1Catcrush/a_untis.git
-Binaries: https://github.com/Ub1Catcrush/a_untis/releases/download/v%v/a_untis_fdroid.apk
-AllowedAPKSigningKeys: 75c6d7b50fbe16afc20cd0a91949425a9c14d0f7dc4562b2c03826bf257ee508
 
 Builds:
-  - versionName: 0.7.8
-    versionCode: 70008
-    commit: 2247ba0f5fcb5bd0dfaaca0872094d1469997a32
+  - versionName: 0.7.9
+    versionCode: 70009
+    commit: v0.7.9
     subdir: app
     gradle:
       - yes
@@ -47,13 +45,10 @@ Builds:
       # ... and drop the permission that only the self-updater needs.
       - sed -i '/REQUEST_INSTALL_PACKAGES/d' src/main/AndroidManifest.xml
 
-# versionCode = major*1000000 + minor*10000 + patch (see dependencies.gradle / app/build.gradle.kts),
-# which F-Droid cannot derive automatically from a tag. Add a new "Builds" entry per release
-# (or ask for a plain versionCode in dependencies.gradle to enable AutoUpdateMode: Version).
-# UpdateCheckMode must stay None: 'Tags' makes 'fdroid checkupdates' (F-Droid CI) fail with
-# "Couldn't find any version information", because it cannot read a Gradle-computed versionCode.
-UpdateCheckMode: None
-AutoUpdateMode: None
+# Auto-update: versionCode/versionName are literals in app/build.gradle.kts (kept in sync with
+# dependencies.gradle by a build-time check), so 'fdroid checkupdates' can read them at every v* tag.
+UpdateCheckMode: Tags
+AutoUpdateMode: Version
 
-CurrentVersion: 0.7.8
-CurrentVersionCode: 70008
+CurrentVersion: 0.7.9
+CurrentVersionCode: 70009

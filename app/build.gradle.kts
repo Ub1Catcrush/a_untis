@@ -30,19 +30,23 @@ android {
         val minor = (appVersions["versionMinor"] as Number).toInt()
         val patch = (appVersions["versionPatch"] as Number).toInt()
 
-        versionCode = major * 1000000 + minor * 10000 + patch
+        // versionCode / versionName are plain LITERALS on purpose: F-Droid's update check
+        // (UpdateCheckMode: Tags, AutoUpdateMode: Version) reads exactly these two lines from this file
+        // at every release tag, and it cannot evaluate calculations. They must match dependencies.gradle
+        // (versionCode = major*1000000 + minor*10000 + patch); the check below fails the build if they drift.
+        versionCode = 70009
+        versionName = "0.7.9"
+        val expectedCode = major * 1000000 + minor * 10000 + patch
+        val expectedName = "$major.$minor.$patch"
+        check(versionCode == expectedCode && versionName == expectedName) {
+            "app/build.gradle.kts has versionCode=$versionCode / versionName=$versionName, " +
+                "but dependencies.gradle says $expectedCode / $expectedName - update both together."
+        }
 
         // F-Droid builds the app itself and must not ship a self-updater (F-Droid delivers
         // updates). The F-Droid recipe (fdroid/metadata/com.webuntis.dashboard.yml) appends
         // "fdroid=true" to gradle.properties, which turns the in-app GitHub updater off.
         buildConfigField("boolean", "SELF_UPDATE", (!isFdroidBuild).toString())
-
-        // 4. Kotlin-konforme Überprüfung für optionale Properties und korrekte Strings
-        versionName = if (project.hasProperty("versionName")) {
-            project.property("versionName") as String
-        } else {
-            "$major.$minor.$patch"
-        }
     }
 
     // One APK per CPU architecture plus one universal APK containing all of them.

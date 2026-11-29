@@ -164,6 +164,15 @@ if ($gradleText -notmatch 'versionMajor:\s*(\d+)[^\r\n]*versionMinor:\s*(\d+)[^\
 $VersionName = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
 $VersionCode = ([int]$Matches[1] * 1000000) + ([int]$Matches[2] * 10000) + [int]$Matches[3]
 $Tag         = "v$VersionName"
+$ktsPath = Join-Path $RepoRoot 'app/build.gradle.kts'
+if (Test-Path $ktsPath) {
+    $kts = Read-TextFile $ktsPath
+    $litCode = if ($kts -match '(?m)^\s*versionCode\s*=\s*(\d+)\s*$') { [int]$Matches[1] } else { $null }
+    $litName = if ($kts -match '(?m)^\s*versionName\s*=\s*"([^"]+)"\s*$') { $Matches[1] } else { $null }
+    if ($litCode -ne $VersionCode -or $litName -ne $VersionName) {
+        Write-Warn2 "app/build.gradle.kts has versionCode=$litCode / versionName=$litName but dependencies.gradle says $VersionCode / $VersionName - F-Droid auto-update reads the build file; update both before releasing."
+    }
+}
 $RecipePath  = Join-Path $RepoRoot "fdroid/metadata/${AppId}.yml"
 if (-not (Test-Path $RecipePath)) { throw "Recipe not found: $RecipePath" }
 

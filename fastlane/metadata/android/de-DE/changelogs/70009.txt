@@ -1,0 +1,1 @@
+Version 0.7.9: F-Droid-Auto-Update aktiviert (Versionsnummern stehen als feste Werte in der Build-Datei).
