@@ -282,9 +282,16 @@ jobs:
 
       # A release created with the built-in GITHUB_TOKEN does not trigger the "release: published"
       # event of other workflows, so the self-hosted F-Droid repo would never update by itself.
-      # workflow_dispatch is the one trigger GITHUB_TOKEN may start.
+      # workflow_dispatch is the one trigger GITHUB_TOKEN may start. Skipped when the optional
+      # self-hosted repo is not set up (no FDROID_KEYSTORE secret) - see docs/FDROID.md section 1.
       - name: Publish F-Droid repository
         if: steps.check_tag.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run fdroid.yml --repo "$GITHUB_REPOSITORY" -f tag="${{ env.VERSION_TAG }}"
+          HAS_REPO_KEY: ${{ secrets.FDROID_KEYSTORE != '' }}
+        run: |
+          if [ "$HAS_REPO_KEY" != "true" ]; then
+            echo "::notice::Self-hosted F-Droid repo not configured (FDROID_KEYSTORE missing) - skipping."
+            exit 0
+          fi
+          gh workflow run fdroid.yml --repo "$GITHUB_REPOSITORY" -f tag="${{ env.VERSION_TAG }}"
