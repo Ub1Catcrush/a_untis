@@ -32,9 +32,9 @@ RepoType: git
 Repo: https://github.com/Ub1Catcrush/a_untis.git
 
 Builds:
-  - versionName: 0.8.0
-    versionCode: 80000
-    commit: v0.8.0
+  - versionName: 0.8.1
+    versionCode: 80001
+    commit: v0.8.1
     subdir: app
     gradle:
       - yes
@@ -49,5 +49,5 @@ Builds:
 UpdateCheckMode: Tags
 AutoUpdateMode: Version
 
-CurrentVersion: 0.8.0
-CurrentVersionCode: 80000
+CurrentVersion: 0.8.1
+CurrentVersionCode: 80001
