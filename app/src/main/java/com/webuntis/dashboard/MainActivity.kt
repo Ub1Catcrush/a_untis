@@ -105,7 +105,7 @@ class MainActivity : AppCompatActivity() {
                     val current = navController.currentDestination?.id
                     if (loggedIn && current == R.id.loginFragment) {
                         navController.navigate(R.id.action_login_to_timetable)
-                    } else if (!loggedIn && current != R.id.loginFragment) {
+                    } else if (!loggedIn && current != null && current != R.id.loginFragment) {
                         navController.navigate(R.id.loginFragment)
                     }
                     // Only meaningful once actually past the login screen — see

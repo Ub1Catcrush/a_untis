@@ -30,7 +30,7 @@
     <string name="login_school_search_selected">Schule übernommen – nur noch Benutzername und Passwort eintragen</string>
     <string name="login_manual_entry">Schuldaten</string>
     <string name="login_button">Anmelden</string>
-    <string name="login_data_notice">Deine Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert und nicht übertragen.</string>
+    <string name="login_data_notice">Deine Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert und ausschließlich zur Anmeldung an deinem WebUntis-Server gesendet – nie an Dritte.</string>
     <string name="hint_sso">Hinweis: Falls du dich über Schulportal, Microsoft- oder Google-Login anmeldest, werden direkte WebUntis-Zugangsdaten benötigt.</string>
     <string name="error_fill_all_fields">Bitte alle Felder ausfüllen</string>
     <string name="error_unknown">Unbekannter Fehler</string>
@@ -454,4 +454,7 @@
     <string name="messages_mark_unread">Als ungelesen markieren</string>
     <string name="action_switch_account">Kind wechseln</string>
     <string name="account_switcher_title">Kind auswählen</string>
+
+    <string name="error_no_permission">Du hast für diese Funktion keine Berechtigung. Die Schule hat sie für dein WebUntis-Konto nicht freigeschaltet.</string>
+    <string name="error_no_permission_multi">Der aktive Benutzer hat für diese Funktion keine Berechtigung. Die Schule hat sie nicht freigeschaltet – wechsle ggf. den Benutzer.</string>
 </resources>

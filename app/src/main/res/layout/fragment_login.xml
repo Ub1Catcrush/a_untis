@@ -79,8 +79,12 @@
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                     <com.google.android.material.textfield.MaterialAutoCompleteTextView
                         android:id="@+id/input_school_search"
+                        style="@style/Widget.Material3.TextInputEditText.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:paddingTop="16dp"
+                        android:paddingBottom="16dp"
                         android:inputType="text"
                         android:imeOptions="actionSearch"
                         android:completionThreshold="1"

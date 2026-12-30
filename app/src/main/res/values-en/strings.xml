@@ -30,7 +30,7 @@
     <string name="login_school_search_selected">School selected – just enter username and password</string>
     <string name="login_manual_entry">School details</string>
     <string name="login_button">Sign in</string>
-    <string name="login_data_notice">Your credentials are stored encrypted on this device and never transmitted.</string>
+    <string name="login_data_notice">Your credentials are stored encrypted on this device and only sent to your WebUntis server to sign in – never to third parties.</string>
     <string name="hint_sso">Note: If you sign in via school portal, Microsoft or Google login, you need separate direct WebUntis credentials.</string>
     <string name="error_fill_all_fields">Please fill in all fields</string>
     <string name="error_unknown">Unknown error</string>
@@ -451,4 +451,7 @@
     <string name="messages_mark_unread">Mark as unread</string>
     <string name="action_switch_account">Switch child</string>
     <string name="account_switcher_title">Select child</string>
+
+    <string name="error_no_permission">You don\'t have permission to use this feature. Your school has not enabled it for your WebUntis account.</string>
+    <string name="error_no_permission_multi">The active user doesn\'t have permission to use this feature. The school has not enabled it – try switching the user.</string>
 </resources>

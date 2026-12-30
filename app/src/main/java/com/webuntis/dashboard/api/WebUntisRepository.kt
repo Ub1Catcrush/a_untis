@@ -25,10 +25,18 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Singleton
 
 /** Thrown when the server rejects a request due to an expired/invalid session. */
-class SessionExpiredException(message: String = "Session abgelaufen") : Exception(message)
+class SessionExpiredException(
+    message: String = "Session abgelaufen",
+    /** HTTP status that triggered it (e.g. 403), or null. A 403 that survives a fresh login is a permission problem. */
+    val httpCode: Int? = null
+) : Exception(message)
+
+/** The server understood the request but the account has no right to this feature (HTTP 403). */
+class PermissionDeniedException(message: String) : Exception(message)
 
 @Singleton
 class WebUntisRepository @Inject constructor(
+    @param:dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val retrofitFactory: RetrofitFactory,
     internal val sessionManager: SessionManager,
     private val diskCache: DiskCache
@@ -262,7 +270,8 @@ class WebUntisRepository @Inject constructor(
             val error = result.exceptionOrNull()
             if (error is SessionExpiredException ||
                 (error != null && (error.message?.contains("-32001") == true || error.message?.contains("Session abgelaufen") == true))) {
-                throw SessionExpiredException(error.message ?: "Session abgelaufen")
+                throw (error as? SessionExpiredException)
+                    ?: SessionExpiredException(error.message ?: "Session abgelaufen")
             }
 
             if (result.isSuccess) sessionManager.touchSession()
@@ -281,9 +290,14 @@ class WebUntisRepository @Inject constructor(
                 val fresh = loginAdditionalAccount(session.server, session.schoolname, active)
                 if (fresh == null) return Result.failure(e)
                 return try {
-                    block()
+                    block().let { r ->
+                        // Still refused with 403 right after a fresh login → missing permission.
+                        if ((r.exceptionOrNull() as? SessionExpiredException)?.httpCode == 403) Result.failure(permissionDenied()) else r
+                    }
                 } catch (t2: Throwable) {
                     android.util.Log.e("WebUntis", "withSessionRetry (additional account): retry FAILED — ${t2.javaClass.name}: ${t2.message}", t2)
+                    if (t2 is PermissionDeniedException) return Result.failure(t2)
+                    if (t2 is SessionExpiredException && t2.httpCode == 403) return Result.failure(permissionDenied())
                     Result.failure(Exception("${t2.javaClass.simpleName}: ${t2.message ?: "unbekannter Fehler beim Wiederholen"}"))
                 }
             }
@@ -298,11 +312,17 @@ class WebUntisRepository @Inject constructor(
             try {
                 val retry = block()
                 if (retry.isSuccess) sessionManager.touchSession()
-                retry
+                // Still refused with 403 right after a fresh login → the account lacks the permission.
+                if ((retry.exceptionOrNull() as? SessionExpiredException)?.httpCode == 403) Result.failure(permissionDenied())
+                else retry
             } catch (t2: Throwable) {
                 android.util.Log.e("WebUntis", "withSessionRetry: retry after re-auth FAILED — ${t2.javaClass.name}: ${t2.message}", t2)
+                if (t2 is PermissionDeniedException) return Result.failure(t2)
+                if (t2 is SessionExpiredException && t2.httpCode == 403) return Result.failure(permissionDenied())
                 Result.failure(Exception("${t2.javaClass.simpleName}: ${t2.message ?: "unbekannter Fehler beim Wiederholen"}"))
             }
+        } catch (e: PermissionDeniedException) {
+            Result.failure(e)
         } catch (t: Throwable) {
             // Catch Throwable, not just Exception: guarantees a logged, non-null-message failure
             // for literally anything that can go wrong here (including reLoginIfNeeded/reAuthSilently
@@ -507,6 +527,17 @@ class WebUntisRepository @Inject constructor(
         return retrofitFactory.create(host)
     }
 
+    /** Friendly, localized "this account may not use this feature" error (instead of a raw "HTTP 403"). */
+    private fun permissionDenied(): PermissionDeniedException {
+        val multi = sessionManager.additionalAccounts.isNotEmpty()
+        return PermissionDeniedException(
+            appContext.getString(
+                if (multi) com.webuntis.dashboard.R.string.error_no_permission_multi
+                else com.webuntis.dashboard.R.string.error_no_permission
+            )
+        )
+    }
+
     private fun LocalDate.toUntis() = format(dateFmt)
     private fun LocalDate.toIso()   = format(isoFmt)
 
@@ -536,7 +567,9 @@ class WebUntisRepository @Inject constructor(
             (bodyText.startsWith("<html", ignoreCase = true) ||
              bodyText.startsWith("<!DOCTYPE", ignoreCase = true) ||
              bodyText.isBlank())) {
-            throw SessionExpiredException()
+            // Ambiguous: expired token OR missing permission. withSessionRetry re-logs in once;
+            // if it is still 403 afterwards it reports a permission problem (see httpCode).
+            throw SessionExpiredException(httpCode = 403)
         }
 
         if (bodyText.contains("-32001") ||
@@ -548,10 +581,12 @@ class WebUntisRepository @Inject constructor(
         }
 
         if (!r.isSuccessful) {
-            val extracted = tryExtractMessage(bodyText)
-            val msg = if (extracted != null) "$extracted (HTTP ${r.code()})" else "HTTP ${r.code()}"
             val url = r.raw().request.url
             android.util.Log.w("WebUntis", "Request failed — HTTP ${r.code()} ${url.encodedPath}")
+            // A JSON 403 is a real "not allowed" answer from the API — never show the raw code.
+            if (r.code() == 403) throw permissionDenied()
+            val extracted = tryExtractMessage(bodyText)
+            val msg = if (extracted != null) "$extracted (HTTP ${r.code()})" else "HTTP ${r.code()}"
             throw Exception(msg)
         }
 
@@ -2102,8 +2137,8 @@ class WebUntisRepository @Inject constructor(
                     "keine abgelaufene Sitzung."
                 )
             }
-            // Both present and it's STILL a bare 403 — that really does look like session expiry.
-            throw SessionExpiredException()
+            // Both present and it's STILL a bare 403 — session expiry, or (after a fresh login) a missing permission.
+            throw SessionExpiredException(httpCode = 403)
         }
 
         if (bodyText.contains("-32001") ||
@@ -2115,6 +2150,7 @@ class WebUntisRepository @Inject constructor(
         }
 
         if (!r.isSuccessful) {
+            if (r.code() == 403) throw permissionDenied()
             val extracted = tryExtractMessage(bodyText)
             throw Exception(if (extracted != null) "$extracted (HTTP ${r.code()})" else "HTTP ${r.code()}")
         }

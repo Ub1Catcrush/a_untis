@@ -69,7 +69,12 @@ class LoginFragment : Fragment() {
                         }
                         is LoginState.Success -> {
                             binding.progressBar.isVisible = false
-                            findNavController().navigate(R.id.action_login_to_timetable)
+                            // MainActivity's isLoggedIn collector navigates too, and whichever runs second
+                            // is no longer on the login screen: the action would not be found there.
+                            val nav = findNavController()
+                            if (nav.currentDestination?.id == R.id.loginFragment) {
+                                nav.navigate(R.id.action_login_to_timetable)
+                            }
                         }
                         is LoginState.Error -> {
                             binding.progressBar.isVisible = false
