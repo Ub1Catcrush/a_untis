@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # start "Publish F-Droid repository" after the release (see last step)
 
 env:
   VERSION_NAME: ""
@@ -278,3 +279,12 @@ jobs:
           files: |
             dist/*.apk
             dist/*.aab
+
+      # A release created with the built-in GITHUB_TOKEN does not trigger the "release: published"
+      # event of other workflows, so the self-hosted F-Droid repo would never update by itself.
+      # workflow_dispatch is the one trigger GITHUB_TOKEN may start.
+      - name: Publish F-Droid repository
+        if: steps.check_tag.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fdroid.yml --repo "$GITHUB_REPOSITORY" -f tag="${{ env.VERSION_TAG }}"
