@@ -26,6 +26,8 @@ jobs:
       - name: Compare the latest release with F-Droid
         env:
           GH_TOKEN: ${{ github.token }}
+          # No checkout in this job, so gh cannot infer the repo from a git remote.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
