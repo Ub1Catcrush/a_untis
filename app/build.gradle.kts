@@ -39,8 +39,8 @@ android {
         // (UpdateCheckMode: Tags, AutoUpdateMode: Version) reads exactly these two lines from this file
         // at every release tag, and it cannot evaluate calculations. They must match dependencies.gradle
         // (versionCode = major*1000000 + minor*10000 + patch); the check below fails the build if they drift.
-        versionCode = 80000
-        versionName = "0.8.0"
+        versionCode = 80001
+        versionName = "0.8.1"
         val expectedCode = major * 1000000 + minor * 10000 + patch
         val expectedName = "$major.$minor.$patch"
         check(versionCode == expectedCode && versionName == expectedName) {
